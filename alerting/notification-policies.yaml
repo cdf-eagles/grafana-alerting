@@ -5,6 +5,10 @@ policies:
       group_by:
         - grafana_folder
         - alertname
+      routes:
+        - receiver: NTFY
+          continue: true
+        - receiver: Email
       group_wait: 30s
       group_interval: 5m
       repeat_interval: 4h

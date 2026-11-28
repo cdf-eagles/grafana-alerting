@@ -1,6 +1,15 @@
 apiVersion: 1
 contactPoints:
     - orgId: 2
+      name: Email
+      receivers:
+        - uid: ag5ofc36xurk0a
+          type: email
+          settings:
+            addresses: postmaster@lab.sleem.net
+            singleEmail: true
+          disableResolveMessage: false
+    - orgId: 2
       name: NTFY
       receivers:
         - uid: eeoh30tzzl91cf
