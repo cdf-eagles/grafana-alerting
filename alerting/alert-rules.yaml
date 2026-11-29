@@ -7294,6 +7294,45 @@ groups:
           labels:
             severity: warning
           isPaused: false
+        - uid: ag5t088qxsu0wa
+          title: SsdWearLow
+          condition: threshold
+          data:
+            - refId: query
+              relativeTimeRange:
+                from: 660
+                to: 60
+              datasourceUid: cei7lwvco16o0b
+              model:
+                editorMode: code
+                expr: min by (instance, device) (zfs_smart_attribute_value{attribute=~"Wear_Leveling_Count|Media_Wearout_Indicator|SSD_Life_Left|Percent_Lifetime_Remain"} or (100 - zfs_smart_nvme_percentage_used)) * on (instance, device) group_left (disk, model, serial) zfs_smart_device_info
+                instant: true
+                intervalMs: 1000
+                maxDataPoints: 43200
+                range: false
+                refId: query
+            - refId: threshold
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 31
+                        type: lt
+                expression: query
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: threshold
+                type: threshold
+          noDataState: OK
+          execErrState: OK
+          for: 1h
+          annotations:
+            description: Normalized SSD life remaining (ATA Wear_Leveling_Count or equivalent; NVMe 100 - percentage_used) is 30 or below on {{ $labels.disk }} ({{ $labels.model }}, serial {{ $labels.serial }}). Plan its replacement; see backlog item 65.
+            summary: SSD {{ $labels.disk }} on {{ $labels.instance }} has {{ $values.query.Value }}% of its rated life left
+          labels:
+            severity: warning
+          isPaused: false
         - uid: 3d53af96-98b6-594f-bbb1-3d76a473acb5
           title: ZfsVdevErrors
           condition: threshold
