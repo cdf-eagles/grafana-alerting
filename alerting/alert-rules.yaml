@@ -811,6 +811,46 @@ groups:
           isPaused: false
           notification_settings:
             receiver: NTFY
+        - uid: cg5ry9dtbe874f
+          title: AuthentikFlowBurst
+          condition: C
+          data:
+            - refId: A
+              queryType: instant
+              relativeTimeRange:
+                from: 300
+                to: 0
+              datasourceUid: cefqyqv6j9c00e
+              model:
+                editorMode: code
+                expr: sum by (client) (count_over_time({unit="httpd-podman02.service"} |= ` auth.sleem.net ` |~ `"[A-Z]+ /(if/flow|api/v3/flows/executor)/` | regexp `^(?P<client>[^ ]+) ` [5m]))
+                intervalMs: 1000
+                maxDataPoints: 43200
+                queryType: instant
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 60
+                        type: gt
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: OK
+          execErrState: Error
+          annotations:
+            description: 'One internet address sent more than 60 requests to Authentik flows (/if/flow/ or /api/v3/flows/executor/, any flow, the account application flow included) through podman02 in 5 minutes (backlog item 676). The busiest real 5 minutes seen was 54, from an admin on the LAN; external traffic is normally near zero. Only podman02''s httpd sees internet traffic to auth.sleem.net; LAN and tailnet traffic goes to podman03 and is not counted. Response: add the address to the Inbound Blocklist on unifi-dm01 per the Homelab Inbound Blocklist Policy. To see what it requested, in Loki: {unit="httpd-podman02.service"} |= "{{ $labels.client }} ". No data is treated as OK: an empty result is the normal state.'
+            summary: '{{ $labels.client }} sent {{ $values.A.Value }} Authentik flow requests in 5 minutes'
+          labels:
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: NTFY
         - uid: dfbc7300cts74c
           title: MariaDBConnectionPoolNearLimit
           condition: C
