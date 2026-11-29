@@ -844,13 +844,13 @@ groups:
           noDataState: OK
           execErrState: Error
           annotations:
-            description: 'One internet address sent more than 60 requests to Authentik flows (/if/flow/ or /api/v3/flows/executor/, any flow, the account application flow included) through podman02 in 5 minutes (backlog item 676). The busiest real 5 minutes seen was 54, from an admin on the LAN; external traffic is normally near zero. Only podman02''s httpd sees internet traffic to auth.sleem.net; LAN and tailnet traffic goes to podman03 and is not counted. Response: add the address to the Inbound Blocklist on unifi-dm01 per the Homelab Inbound Blocklist Policy. To see what it requested, in Loki: {unit="httpd-podman02.service"} |= "{{ $labels.client }} ". No data is treated as OK: an empty result is the normal state.'
+            description: 'One internet address sent more than 60 requests to Authentik flows (/if/flow/ or /api/v3/flows/executor/, any flow, the account application flow included) through podman02 in 5 minutes (backlog item 676). The busiest real 5 minutes seen was 54, from an admin on the LAN; external traffic is normally near zero. Only podman02''s httpd sees internet traffic to auth.sleem.net; LAN and tailnet traffic goes to podman03 and is not counted. Response: add the address to the Inbound Blocklist on unifi-dm01 per the Homelab Inbound Blocklist Policy (Account Applications Runbook, Burst alert). To see what it requested, in Loki: {unit="httpd-podman02.service"} |= "{{ $labels.client }} ". No data is treated as OK: an empty result is the normal state.'
             summary: '{{ $labels.client }} sent {{ $values.A.Value }} Authentik flow requests in 5 minutes'
           labels:
             severity: warning
           isPaused: false
           notification_settings:
-            receiver: NTFY
+            receiver: NTFY-authentik
         - uid: dfbc7300cts74c
           title: MariaDBConnectionPoolNearLimit
           condition: C
