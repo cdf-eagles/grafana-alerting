@@ -727,6 +727,90 @@ groups:
           isPaused: false
           notification_settings:
             receiver: NTFY
+        - uid: eg5re3wqal24ga
+          title: AuthentikAccountExpiryStale
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: cei7lwvco16o0b
+              model:
+                editorMode: code
+                expr: |-
+                    time() - last_over_time(authentik_account_expiry_last_run_timestamp_seconds[15m])
+                      or (absent_over_time(authentik_account_expiry_last_run_timestamp_seconds{instance="podman03.sleem.net"}[15m]) * 1e9)
+                instant: true
+                intervalMs: 1000
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 93600
+                        type: gt
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: Alerting
+          execErrState: Error
+          for: 15m
+          annotations:
+            description: 'authentik_account_expiry_last_run_timestamp_seconds is {{ humanizeDuration $values.A.Value }} old, against a 26-hour limit; the timer (authentik-account-expiry.timer, backlog item 676) runs daily at 05:23 UTC with up to 10 minutes'' delay. On podman03: sudo systemctl list-timers authentik-account-expiry.timer; sudo journalctl -u authentik-account-expiry.service -n 40 --no-pager. While it does not run, unused applicant accounts and stale applications are not removed. No data means the textfile metric is missing or podman03''s node exporter is not scraped, treated as alerting.'
+            summary: No applicant account expiry run on {{ $labels.instance }} for over 26 hours
+          labels:
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: NTFY
+        - uid: cg5re483cgglca
+          title: AuthentikAccountExpiryFailed
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: cei7lwvco16o0b
+              model:
+                editorMode: code
+                expr: last_over_time(authentik_account_expiry_last_run_success[15m])
+                instant: true
+                intervalMs: 1000
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 1
+                        type: lt
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: OK
+          execErrState: Error
+          for: 5m
+          annotations:
+            description: 'authentik_account_expiry_last_run_success is 0: the last run of authentik-account-expiry.service (backlog item 676) hit an error or stopped itself. Common causes: Jellyfin unreadable (then no approved account is warned or deleted that day), a failed Authentik or ntfy call, or more deletions planned than the cap of 5 (it then changes nothing and says so on ntfy topic authentik). On podman03: sudo journalctl -u authentik-account-expiry.service -n 60 --no-pager | grep -E ''ERROR|REFUSED''; a dry run: see the Account Applications Runbook, Expiry. It clears at the next successful run. No data is treated as OK: AuthentikAccountExpiryStale covers a missing metric.'
+            summary: The last applicant account expiry run on {{ $labels.instance }} had errors
+          labels:
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: NTFY
         - uid: dfbc7300cts74c
           title: MariaDBConnectionPoolNearLimit
           condition: C
