@@ -1048,6 +1048,130 @@ groups:
           isPaused: false
           notification_settings:
             receiver: NTFY
+        - uid: cg66rk2enbldsc
+          title: MariaDBNoWritablePrimary
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: cei7lwvco16o0b
+              model:
+                editorMode: code
+                expr: sum(mariadb_carp_master{job="node"} * on(instance) group_left() (mariadb_carp_read_only{job="node"} == bool 0))
+                instant: true
+                intervalMs: 1000
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 1
+                        type: lt
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: Alerting
+          execErrState: Error
+          for: 2m
+          annotations:
+            description: '{{ $value }} servers both hold db.sleem.net''s CARP address (10.0.1.217) and are writable; 1 is expected (backlog item 695). Grafana and LAM writes fail. Read the mariadb-carp-follow lines in /var/log/all.log on mariadb01 and mariadb02 and the mariadb_carp_* metrics: the primary needs MariaDB up, no replication configured, and /var/db/mysql/.primary. A switchover passes through this state for about 10 seconds.'
+            summary: No writable MariaDB primary holds db.sleem.net
+          labels:
+            severity: critical
+          isPaused: false
+          notification_settings:
+            receiver: NTFY
+        - uid: fg66rkcfu51c0c
+          title: MariaDBPrimaryTokenCount
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: cei7lwvco16o0b
+              model:
+                editorMode: code
+                expr: sum(mariadb_carp_primary_token{job="node"})
+                instant: true
+                intervalMs: 1000
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 1
+                            - 1
+                        type: outside_range
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: Alerting
+          execErrState: Error
+          for: 2m
+          annotations:
+            description: 'Exactly one of mariadb01 and mariadb02 should hold /var/db/mysql/.primary (backlog item 695); this reads {{ $value }}. 0: no server may become the writable primary. 2: both may claim it, and the one without the address stays read-only while its data diverges. Only Scripts/mariadb-switchover.sh should move the token.'
+            summary: '{{ $value }} MariaDB servers hold the primary token'
+          labels:
+            severity: critical
+          isPaused: false
+          notification_settings:
+            receiver: NTFY
+        - uid: fg66rkm12lts0c
+          title: MariaDBCarpFollowerStale
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: cei7lwvco16o0b
+              model:
+                editorMode: code
+                expr: time() - mariadb_carp_follow_last_run_timestamp_seconds{job="node"}
+                instant: true
+                intervalMs: 1000
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 120
+                        type: gt
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: Alerting
+          execErrState: Error
+          for: 5m
+          annotations:
+            description: 'mariadb-carp-follow on {{ $labels.instance }} last finished a pass {{ $value }} seconds ago (it runs every 5; backlog item 695). Without it the server cannot take db.sleem.net or change read_only. Check: sudo service mariadb_carp_follow status; sudo monit summary mariadb_carp_follow.'
+            summary: MariaDB CARP follower on {{ $labels.instance }} has stopped
+          labels:
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: NTFY
         - uid: dfbc7300cts74c
           title: MariaDBConnectionPoolNearLimit
           condition: C
