@@ -101,6 +101,59 @@ groups:
           isPaused: false
           notification_settings:
             receiver: NTFY
+        - uid: efbc7lddg02dcd
+          title: MariaDBLowBufferPoolHitRatio
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: cei7lwvco16o0b
+              model:
+                editorMode: code
+                expr: '   (mysql_global_status_innodb_buffer_pool_read_requests{instance!~"mariadb02.sleem.net|mariadb-test.sleem.net"} - mysql_global_status_innodb_buffer_pool_reads{instance!~"mariadb02.sleem.net|mariadb-test.sleem.net"}) / mysql_global_status_innodb_buffer_pool_read_requests{instance!~"mariadb02.sleem.net|mariadb-test.sleem.net"}'
+                instant: true
+                intervalMs: 1000
+                legendFormat: __auto
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0.95
+                        type: lt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        type: last
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: OK
+          execErrState: Error
+          for: 15m
+          keepFiringFor: 5m
+          annotations:
+            description: Hit ratio is {{ $value | humanizePercentage }}. Consider increasing innodb_buffer_pool_size.
+            summary: Low InnoDB buffer pool hit ratio on {{ $labels.instance }}
+          labels:
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: NTFY
         - uid: dfbc836y7mqrkf
           title: MariaDBHighTableLockWaits
           condition: C
@@ -144,6 +197,108 @@ groups:
           annotations:
             description: '{{ $value | humanize }} lock waits per second. Consider using InnoDB instead of MyISAM or optimizing queries.'
             summary: High table lock waits on {{ $labels.instance }}
+          labels:
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: NTFY
+        - uid: dg0n8dskrtclcc
+          title: MariaDBRestoreTestFailed
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: cei7lwvco16o0b
+              model:
+                editorMode: code
+                expr: mariadb_restore_test_success{instance="mariadb-test.sleem.net"}
+                instant: true
+                intervalMs: 1000
+                legendFormat: __auto
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 1
+                        type: lt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        type: last
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: Alerting
+          execErrState: Error
+          annotations:
+            description: The weekly restore of mariadb01's newest backup chain on mariadb-test failed at least one check. Read mariadb_restore_test_check{name=...} to see which (0 is failed or not run), and the mariadb-restore-test lines in /var/log/all.log on mariadb-test for the reason. mariadb01's backups cannot be assumed restorable until this clears.
+            summary: mariadb-test restore test failed
+          labels:
+            severity: critical
+          isPaused: false
+          notification_settings:
+            receiver: NTFY
+        - uid: eg0n8ltxovg8wa
+          title: MariaDBRestoreTestStale
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: cei7lwvco16o0b
+              model:
+                editorMode: code
+                expr: time() - mariadb_restore_test_last_run_timestamp_seconds{instance="mariadb-test.sleem.net"}
+                instant: true
+                intervalMs: 1000
+                legendFormat: __auto
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 777600
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        type: last
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: Alerting
+          execErrState: Error
+          annotations:
+            description: The weekly restore test writes mariadb_restore_test_last_run_timestamp_seconds every Monday at 10:30; it is more than 9 days old or missing. Check /usr/local/etc/cron.d/mariadb-restore-test and the cron log on mariadb-test, whether /backup is mounted, and whether another run still holds /var/run/mariadb-restore-test.lock.
+            summary: mariadb-test restore test has not run for 9 days
           labels:
             severity: warning
           isPaused: false
@@ -920,61 +1075,6 @@ groups:
           isPaused: false
           notification_settings:
             receiver: NTFY
-        - uid: efbc7lddg02dcd
-          title: MariaDBLowBufferPoolHitRatio
-          condition: C
-          data:
-            - refId: A
-              relativeTimeRange:
-                from: 600
-                to: 0
-              datasourceUid: cei7lwvco16o0b
-              model:
-                editorMode: code
-                expr: '   (mysql_global_status_innodb_buffer_pool_read_requests{instance!="mariadb02.sleem.net"} - mysql_global_status_innodb_buffer_pool_reads{instance!="mariadb02.sleem.net"}) / mysql_global_status_innodb_buffer_pool_read_requests{instance!="mariadb02.sleem.net"}'
-                instant: true
-                intervalMs: 1000
-                legendFormat: __auto
-                maxDataPoints: 43200
-                range: false
-                refId: A
-            - refId: C
-              datasourceUid: __expr__
-              model:
-                conditions:
-                    - evaluator:
-                        params:
-                            - 0.95
-                        type: lt
-                      operator:
-                        type: and
-                      query:
-                        params:
-                            - C
-                      reducer:
-                        params: []
-                        type: last
-                      type: query
-                datasource:
-                    type: __expr__
-                    uid: __expr__
-                expression: A
-                intervalMs: 1000
-                maxDataPoints: 43200
-                refId: C
-                type: threshold
-          noDataState: OK
-          execErrState: Error
-          for: 15m
-          keepFiringFor: 5m
-          annotations:
-            description: Hit ratio is {{ $value | humanizePercentage }}. Consider increasing innodb_buffer_pool_size.
-            summary: Low InnoDB buffer pool hit ratio on {{ $labels.instance }}
-          labels:
-            severity: warning
-          isPaused: false
-          notification_settings:
-            receiver: NTFY
         - uid: ffzcpmi19o8w0c
           title: PostgresDBDown
           condition: C
@@ -1192,114 +1292,6 @@ groups:
             summary: tailscaled metrics on {{ $labels.instance }} are not scraped
           labels:
             severity: critical
-          isPaused: false
-          notification_settings:
-            receiver: NTFY
-        - uid: dg0n8dskrtclcc
-          title: MariaDBRestoreTestFailed
-          condition: C
-          data:
-            - refId: A
-              relativeTimeRange:
-                from: 600
-                to: 0
-              datasourceUid: cei7lwvco16o0b
-              model:
-                editorMode: code
-                expr: mariadb_restore_test_success
-                instant: true
-                intervalMs: 1000
-                legendFormat: __auto
-                maxDataPoints: 43200
-                range: false
-                refId: A
-            - refId: C
-              queryType: expression
-              datasourceUid: __expr__
-              model:
-                conditions:
-                    - evaluator:
-                        params:
-                            - 1
-                        type: lt
-                      operator:
-                        type: and
-                      query:
-                        params:
-                            - C
-                      reducer:
-                        params: []
-                        type: last
-                      type: query
-                datasource:
-                    type: __expr__
-                    uid: __expr__
-                expression: A
-                intervalMs: 1000
-                maxDataPoints: 43200
-                refId: C
-                type: threshold
-          noDataState: Alerting
-          execErrState: Error
-          annotations:
-            description: The weekly restore of mariadb01's newest backup chain on mariadb02 failed at least one check. Read mariadb_restore_test_check{name=...} to see which (0 is failed or not run), and the mariadb-restore-test lines in /var/log/all.log on mariadb02 for the reason. mariadb01's backups cannot be assumed restorable until this clears.
-            summary: mariadb02 restore test failed
-          labels:
-            severity: critical
-          isPaused: false
-          notification_settings:
-            receiver: NTFY
-        - uid: eg0n8ltxovg8wa
-          title: MariaDBRestoreTestStale
-          condition: C
-          data:
-            - refId: A
-              relativeTimeRange:
-                from: 600
-                to: 0
-              datasourceUid: cei7lwvco16o0b
-              model:
-                editorMode: code
-                expr: time() - mariadb_restore_test_last_run_timestamp_seconds
-                instant: true
-                intervalMs: 1000
-                legendFormat: __auto
-                maxDataPoints: 43200
-                range: false
-                refId: A
-            - refId: C
-              queryType: expression
-              datasourceUid: __expr__
-              model:
-                conditions:
-                    - evaluator:
-                        params:
-                            - 777600
-                        type: gt
-                      operator:
-                        type: and
-                      query:
-                        params:
-                            - C
-                      reducer:
-                        params: []
-                        type: last
-                      type: query
-                datasource:
-                    type: __expr__
-                    uid: __expr__
-                expression: A
-                intervalMs: 1000
-                maxDataPoints: 43200
-                refId: C
-                type: threshold
-          noDataState: Alerting
-          execErrState: Error
-          annotations:
-            description: The weekly restore test writes mariadb_restore_test_last_run_timestamp_seconds every Monday at 10:30; it is more than 9 days old or missing. Check /usr/local/etc/cron.d/mariadb-restore-test and the cron log on mariadb02, whether /backup is mounted, and whether another run still holds /var/run/mariadb-restore-test.lock.
-            summary: mariadb02 restore test has not run for 9 days
-          labels:
-            severity: warning
           isPaused: false
           notification_settings:
             receiver: NTFY
