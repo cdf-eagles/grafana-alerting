@@ -966,6 +966,88 @@ groups:
           isPaused: false
           notification_settings:
             receiver: NTFY
+        - uid: ag66hpzjnt4owd
+          title: MariaDBReplicationStopped
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: cei7lwvco16o0b
+              model:
+                editorMode: code
+                expr: mysql_slave_status_slave_io_running{job="mariadb"} * mysql_slave_status_slave_sql_running{job="mariadb"}
+                instant: true
+                intervalMs: 1000
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 1
+                        type: lt
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: Alerting
+          execErrState: Error
+          for: 5m
+          annotations:
+            description: 'A replication thread on {{ $labels.instance }} is not running (1 means both the IO and SQL threads run; this reads {{ $value }}), or no replica reports at all (No data). The switchover replica (backlog item 695) is not keeping up with {{ $labels.master_host }}. On the replica: sudo mariadb -e ''SHOW REPLICA STATUS\G'' and read Last_IO_Error and Last_SQL_Error. A switchover stops replication on purpose for its length.'
+            summary: MariaDB replication stopped on {{ $labels.instance }}
+          labels:
+            severity: critical
+          isPaused: false
+          notification_settings:
+            receiver: NTFY
+        - uid: bg66hq7ws2ha8a
+          title: MariaDBReplicationLag
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: cei7lwvco16o0b
+              model:
+                editorMode: code
+                expr: mysql_slave_status_seconds_behind_master{job="mariadb"}
+                instant: true
+                intervalMs: 1000
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 300
+                        type: gt
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: OK
+          execErrState: Error
+          for: 10m
+          annotations:
+            description: '{{ $labels.instance }} is {{ $value }} seconds behind {{ $labels.master_host }} (backlog item 695). A switchover to a lagging replica loses the writes it has not applied. A stopped replica reports no lag; MariaDBReplicationStopped covers that.'
+            summary: MariaDB replica {{ $labels.instance }} is behind its primary
+          labels:
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: NTFY
         - uid: dfbc7300cts74c
           title: MariaDBConnectionPoolNearLimit
           condition: C
