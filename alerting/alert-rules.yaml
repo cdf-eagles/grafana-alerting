@@ -1172,6 +1172,129 @@ groups:
           isPaused: false
           notification_settings:
             receiver: NTFY
+        - uid: fg67gnaiwf56ob
+          title: PostgresReplicationStopped
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: cei7lwvco16o0b
+              model:
+                editorMode: code
+                expr: max(pg_replication_slots_active{job="postgres"})
+                instant: true
+                intervalMs: 1000
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 1
+                        type: lt
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: Alerting
+          execErrState: Error
+          for: 5m
+          annotations:
+            description: 'No physical replication slot on the PostgreSQL primary has a connected standby (this reads {{ $value }}; 1 means one streams), or no slot reports at all (No data). The switchover standby (backlog item 696) is not receiving WAL. On the standby: sudo psql -U postgres -c ''SELECT * FROM pg_stat_wal_receiver'' and read PostgreSQL''s lines in /var/log/all.log; on the primary: SELECT * FROM pg_replication_slots. A switchover or a standby rebuild stops replication on purpose for its length.'
+            summary: 'PostgreSQL replication stopped: no standby streams from the primary'
+          labels:
+            severity: critical
+          isPaused: false
+          notification_settings:
+            receiver: NTFY
+        - uid: dg67gnm9795ogb
+          title: PostgresReplicationLag
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: cei7lwvco16o0b
+              model:
+                editorMode: code
+                expr: pg_replication_lag_seconds{job="postgres"} and on (instance) (pg_replication_is_replica{job="postgres"} == 1)
+                instant: true
+                intervalMs: 1000
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 300
+                        type: gt
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: OK
+          execErrState: Error
+          for: 10m
+          annotations:
+            description: 'The PostgreSQL standby {{ $labels.instance }} has not replayed the primary''s latest transaction for {{ $value }} seconds (pg_replication_lag_seconds; 0 while it has replayed everything it received). A switchover to it now would wait for it to catch up (backlog item 696). On the standby: sudo psql -U postgres -c ''SELECT * FROM pg_stat_wal_receiver''; on the primary: SELECT * FROM pg_stat_replication.'
+            summary: PostgreSQL standby {{ $labels.instance }} is {{ $value }} s behind
+          labels:
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: NTFY
+        - uid: ag67gnxis9mv4a
+          title: PostgresReplicationSlotWalLow
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: cei7lwvco16o0b
+              model:
+                editorMode: code
+                expr: pg_replication_slots_safe_wal_size_bytes{job="postgres", slot_type="physical"}
+                instant: true
+                intervalMs: 1000
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 2.147483648e+09
+                        type: lt
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: OK
+          execErrState: Error
+          for: 10m
+          annotations:
+            description: The replication slot {{ $labels.slot_name }} on the primary {{ $labels.instance }} can keep only {{ $value | humanize1024 }}B more WAL before max_slot_wal_keep_size (8 GB) invalidates it (backlog item 696). Its standby is behind or gone; once the slot is invalidated the standby must be seeded again with pg_basebackup. Check the standby's WAL receiver and PostgreSQL's lines in its /var/log/all.log.
+            summary: PostgreSQL slot {{ $labels.slot_name }} on {{ $labels.instance }} is near invalidation
+          labels:
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: NTFY
         - uid: dfbc7300cts74c
           title: MariaDBConnectionPoolNearLimit
           condition: C
