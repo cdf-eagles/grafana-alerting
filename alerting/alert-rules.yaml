@@ -1295,6 +1295,130 @@ groups:
           isPaused: false
           notification_settings:
             receiver: NTFY
+        - uid: bg67qde1t6r5se
+          title: PostgresNoWritablePrimary
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: cei7lwvco16o0b
+              model:
+                editorMode: code
+                expr: sum(postgres_carp_master{job="node"} * on(instance) group_left() (postgres_carp_read_only{job="node"} == bool 0))
+                instant: true
+                intervalMs: 1000
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 1
+                        type: lt
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: Alerting
+          execErrState: Error
+          for: 2m
+          annotations:
+            description: '{{ $value }} servers both hold pgdb.sleem.net''s CARP address (10.0.1.218) and are writable; 1 is expected (backlog item 696). Authentik sign-on, NetBox, Open WebUI, and Cleanuparr writes fail. Read the postgres-carp-follow lines in /var/log/all.log on pgsql01 and pgsql02 and the postgres_carp_* metrics: the primary needs PostgreSQL up, not in recovery, and /var/db/postgres/.primary. A switchover passes through this state for its write outage (Scripts/postgres-switchover.sh reports it as R_WRITE_OUTAGE_S).'
+            summary: No writable PostgreSQL primary holds pgdb.sleem.net
+          labels:
+            severity: critical
+          isPaused: false
+          notification_settings:
+            receiver: NTFY
+        - uid: cg67qdo39zshse
+          title: PostgresPrimaryTokenCount
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: cei7lwvco16o0b
+              model:
+                editorMode: code
+                expr: sum(postgres_carp_primary_token{job="node"})
+                instant: true
+                intervalMs: 1000
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 1
+                            - 1
+                        type: outside_range
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: Alerting
+          execErrState: Error
+          for: 2m
+          annotations:
+            description: 'Exactly one of pgsql01 and pgsql02 should hold /var/db/postgres/.primary (backlog item 696); this reads {{ $value }}. 0: no server may become the writable primary. 2: both may claim it; a standby holding it changes nothing until it is promoted, but a second promoted server would diverge. Only Scripts/postgres-switchover.sh should move the token.'
+            summary: '{{ $value }} PostgreSQL servers hold the primary token'
+          labels:
+            severity: critical
+          isPaused: false
+          notification_settings:
+            receiver: NTFY
+        - uid: dg67qdx9j2i9sb
+          title: PostgresCarpFollowerStale
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: cei7lwvco16o0b
+              model:
+                editorMode: code
+                expr: time() - postgres_carp_follow_last_run_timestamp_seconds{job="node"}
+                instant: true
+                intervalMs: 1000
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 120
+                        type: gt
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: Alerting
+          execErrState: Error
+          for: 5m
+          annotations:
+            description: 'postgres-carp-follow on {{ $labels.instance }} last finished a pass {{ $value }} seconds ago (it runs every 5; backlog item 696). Without it the server cannot take pgdb.sleem.net or change default_transaction_read_only. Check: sudo service postgres_carp_follow status; sudo monit summary postgres_carp_follow.'
+            summary: PostgreSQL CARP follower on {{ $labels.instance }} has stopped
+          labels:
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: NTFY
         - uid: dfbc7300cts74c
           title: MariaDBConnectionPoolNearLimit
           condition: C
