@@ -76,3 +76,11 @@ the commits being pushed.
 - Do **not** load these files into Grafana's provisioning directory: that
   makes the rules provisioned and read-only in the UI, which reverses the
   decision that the database is authoritative.
+
+## Licenses
+
+The files in this repository are under the [BSD 3-Clause license](LICENSE).
+
+The alert rules were written for this Grafana rather than copied from a
+published rule set. The metric names in their queries come from the exporters
+that publish those metrics; no exporter's code is in this repository.
