@@ -2182,6 +2182,171 @@ groups:
           notification_settings:
             receiver: NTFY
     - orgId: 2
+      name: crowdsec
+      folder: Alert Rules
+      interval: 1m
+      rules:
+        - uid: eg6dth2xtnym8e
+          title: CrowdSecEngineDown
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: cei7lwvco16o0b
+              model:
+                expr: up{job="crowdsec"}
+                instant: true
+                intervalMs: 1000
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 1
+                        type: lt
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: Alerting
+          execErrState: Error
+          for: 5m
+          annotations:
+            description: 'up{job="crowdsec"} has been 0 for 5 minutes: the CrowdSec Security Engine (backlog item 679) or its metrics port 6060 is down, so nothing reads the internet-facing services'' logs and no ban decision is made for podman02, persephone, or Authentik. On podman01: sudo systemctl status crowdsec-podman01 and sudo journalctl -u crowdsec-podman01 -n 60 --no-pager. A start that waits on Loki logs ''Error checking if Loki is ready'' and restarts every 30 s until Loki answers. No data means Prometheus lost the target, treated as alerting.'
+            summary: CrowdSec engine on podman01 is not answering
+          labels:
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: NTFY
+        - uid: fg6dthfbzj20wd
+          title: CrowdSecApacheLogsNotRead
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 1800
+                to: 0
+              datasourceUid: cei7lwvco16o0b
+              model:
+                expr: sum(increase(cs_lokisource_hits_total{job="crowdsec",acquis_type="apache2"}[15m]))
+                instant: true
+                intervalMs: 1000
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 1
+                        type: lt
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: Alerting
+          execErrState: Error
+          for: 15m
+          annotations:
+            description: sum(increase(cs_lokisource_hits_total{acquis_type="apache2"}[15m])) is 0. Uptime Kuma and the blackbox exporter request pages on both Apache hosts (podman02 and persephone) every minute, so zero means CrowdSec's Loki source has stalled, not that traffic stopped (backlog item 679). Check Loki itself, then the host firewall rule that admits 192.168.60.0/24 to podman01's port 3100 (sudo nft list table inet podman_hostfw | grep 192.168.60), then the engine's journal (sudo journalctl -u crowdsec-podman01 -n 60 --no-pager | grep loki). No data means the metric is missing, treated as alerting.
+            summary: CrowdSec read no Apache lines from Loki in 15 minutes
+          labels:
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: NTFY
+        - uid: fg6dthruipr7kc
+          title: CrowdSecUnparsedLines
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 3600
+                to: 0
+              datasourceUid: cei7lwvco16o0b
+              model:
+                expr: sum(increase(cs_parser_hits_total{job="crowdsec"}[30m])) - sum(increase(cs_parser_hits_ok_total{job="crowdsec"}[30m]))
+                instant: true
+                intervalMs: 1000
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 10
+                        type: gt
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: OK
+          execErrState: Error
+          for: 15m
+          annotations:
+            description: 'Lines read minus lines parsed over 30 minutes is above 10. Every CrowdSec Loki query (backlog item 679) selects only lines its parser reads, so a parse failure means a log format changed: most likely Apache''s vhost_noquery format, which the acquisition rewrites with a LogQL line_format, or Jellyfin''s, Plex''s, Authentik''s or BIND''s line shape. Take a recent line from Loki and run it inside the container: sudo podman exec crowdsec-podman01 cscli explain --log ''<line>'' --type <apache2|sleem-jellyfin|sleem-plex|authentik|named>. No data is treated as OK: CrowdSecEngineDown covers a missing engine.'
+            summary: CrowdSec failed to parse {{ $values.A.Value }} lines in 30 minutes
+          labels:
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: NTFY
+        - uid: bg6dti1tk4cg0d
+          title: CrowdSecCommunityBlocklistStale
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: cei7lwvco16o0b
+              model:
+                expr: time() - cs_capi_last_pull_timestamp{job="crowdsec"}
+                instant: true
+                intervalMs: 1000
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 10800
+                        type: gt
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: Alerting
+          execErrState: Error
+          for: 15m
+          annotations:
+            description: 'time() - cs_capi_last_pull_timestamp is {{ humanizeDuration $values.A.Value }}, against a 3-hour limit; the engine pulls the community blocklist from the Central API every 2 hours (backlog item 679). Inside the container: sudo podman exec crowdsec-podman01 cscli capi status (it should end ''You can successfully interact with Central API (CAPI)''); then outbound HTTPS from podman01 to api.crowdsec.net. Detection still works without it; only the shared blocklist goes stale. No data means the metric is missing, treated as alerting.'
+            summary: CrowdSec has not pulled the community blocklist for over 3 hours
+          labels:
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: NTFY
+    - orgId: 2
       name: cybris
       folder: Alert Rules
       interval: 1m
