@@ -3034,6 +3034,219 @@ groups:
             severity: warning
           isPaused: false
     - orgId: 2
+      name: github-runners
+      folder: Alert Rules
+      interval: 1m
+      rules:
+        - uid: cg6bupy7l82kga
+          title: GitHubRunnerServiceDown
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: cei7lwvco16o0b
+              model:
+                editorMode: code
+                expr: node_systemd_unit_state{name=~"actions\\.runner\\..+\\.service", state="active"}
+                instant: true
+                intervalMs: 1000
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 1
+                        type: lt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        type: last
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: OK
+          execErrState: Error
+          for: 5m
+          annotations:
+            description: 'The runner service {{ $labels.name }} on {{ $labels.instance }} has not been active for 5 minutes, so the CI jobs its repository sends to the self-hosted runners (repository variable CI_RUNS_ON=ci) wait unanswered. On the host: sudo systemctl status {{ $labels.name }} --no-pager; sudo journalctl -u {{ $labels.name }} -n 50 --no-pager. To send that repository''s CI back to GitHub''s hosted runners meanwhile: gh variable delete CI_RUNS_ON --repo <owner>/<repository>. Runner hosts are any host with actions.runner.* systemd units, so a new runner host is covered without editing this rule. Dashboard: GitHub Actions Runners (OS folder).'
+            summary: '{{ $labels.name }} is not active on {{ $labels.instance }}'
+          labels:
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: NTFY
+            group_by:
+                - grafana_folder
+                - alertname
+                - instance
+        - uid: bg6bupy7q7v9ce
+          title: GitHubRunnerHostSilent
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: cei7lwvco16o0b
+              model:
+                editorMode: code
+                expr: count by (instance) (last_over_time(node_systemd_unit_state{name=~"actions\\.runner\\..+\\.service", state="active"}[1d])) unless on (instance) count by (instance) (node_systemd_unit_state{name=~"actions\\.runner\\..+\\.service", state="active"})
+                instant: true
+                intervalMs: 1000
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        type: last
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: OK
+          execErrState: Error
+          for: 10m
+          annotations:
+            description: '{{ $labels.instance }} reported runner services within the last day but no metrics for about 15 minutes (series go stale after 5, then 10 pending): the host is down, Alloy has stopped, or its pushes to podman01''s runner ingest port 3444 fail. Every runner on it is then idle and its repositories'' CI jobs wait. Check the guest on its bhyve host, then on the host: sudo systemctl status alloy --no-pager. A runner host retired on purpose keeps this firing for a day, until it leaves the window. Runner hosts are any host with actions.runner.* systemd units, so a new runner host is covered without editing this rule. Dashboard: GitHub Actions Runners (OS folder).'
+            summary: '{{ $labels.instance }} ran GitHub runners but sends no metrics'
+          labels:
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: NTFY
+            group_by:
+                - grafana_folder
+                - alertname
+                - instance
+        - uid: eg6bupy7sprlsd
+          title: GitHubRunnerFilesystem-Warn
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: cei7lwvco16o0b
+              model:
+                editorMode: code
+                expr: ((100 - node_filesystem_avail_bytes{fstype=~"ext4|xfs|btrfs"} * 100 / node_filesystem_size_bytes{fstype=~"ext4|xfs|btrfs"}) > 80 <= 90) and on (instance) count by (instance) (node_systemd_unit_state{name=~"actions\\.runner\\..+\\.service"}) unless on (instance) node_uname_info{job="node"}
+                instant: true
+                intervalMs: 1000
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        type: last
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: OK
+          execErrState: Error
+          for: 5m
+          annotations:
+            description: '{{ $labels.mountpoint }} on {{ $labels.instance }} ({{ $labels.device }}) is {{ printf "%.1f" $values.A.Value }}% used, between the 80% and 90% thresholds. A runner host''s root holds each runner''s work directory, its own tool cache and pre-commit''s toolchains, and they grow with use. Runner hosts send metrics through Alloy only (job integrations/node), so the fleet''s FilesystemOverThreshhold rules, which join on job node, do not see them; a runner host also scraped as job node is left to those rules. Above 90% the Critical rule fires instead. To see what grew: sudo du -xhd2 /opt/actions-runner /var/lib/ghrunner | sort -h | tail. Runner hosts are any host with actions.runner.* systemd units, so a new runner host is covered without editing this rule. Dashboard: GitHub Actions Runners (OS folder).'
+            summary: Filesystem usage > 80% on {{ $labels.instance }}:{{ $labels.mountpoint }} ({{ printf "%.1f" $values.A.Value }}% used)
+          labels:
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: NTFY
+            group_by:
+                - grafana_folder
+                - alertname
+                - instance
+        - uid: fg6bupy7v7ny8d
+          title: GitHubRunnerFilesystem-Critical
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: cei7lwvco16o0b
+              model:
+                editorMode: code
+                expr: ((100 - node_filesystem_avail_bytes{fstype=~"ext4|xfs|btrfs"} * 100 / node_filesystem_size_bytes{fstype=~"ext4|xfs|btrfs"}) > 90) and on (instance) count by (instance) (node_systemd_unit_state{name=~"actions\\.runner\\..+\\.service"}) unless on (instance) node_uname_info{job="node"}
+                instant: true
+                intervalMs: 1000
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        type: last
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: OK
+          execErrState: Error
+          for: 5m
+          annotations:
+            description: '{{ $labels.mountpoint }} on {{ $labels.instance }} ({{ $labels.device }}) is {{ printf "%.1f" $values.A.Value }}% used, over the 90% threshold; jobs start failing when it fills. Free space by clearing a runner''s work directory between jobs, or grow the guest''s root_size in host_vars/soundwave.yaml. To see what grew: sudo du -xhd2 /opt/actions-runner /var/lib/ghrunner | sort -h | tail. Runner hosts are any host with actions.runner.* systemd units, so a new runner host is covered without editing this rule. Dashboard: GitHub Actions Runners (OS folder).'
+            summary: Filesystem usage > 90% on {{ $labels.instance }}:{{ $labels.mountpoint }} ({{ printf "%.1f" $values.A.Value }}% used)
+          labels:
+            severity: critical
+          isPaused: false
+          notification_settings:
+            receiver: NTFY
+            group_by:
+                - grafana_folder
+                - alertname
+                - instance
+    - orgId: 2
       name: hardware
       folder: Alert Rules
       interval: 5m
